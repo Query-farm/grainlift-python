@@ -9,7 +9,7 @@ is a Python toolkit for building ADBC services. Clients load the native Grainlif
 ADBC driver (`Query-farm/grainlift`, Rust); a Python worker supplies query behavior
 and lazy Arrow batches over VGI-RPC (`vgi-rpc[http]`). The toolkit handles
 authentication, ownership, quotas, Arrow transport and cleanup; it does not emulate
-database semantics. It speaks Grainlift protocol **0.4.0**
+database semantics. It speaks Grainlift protocol **0.5.0**
 (`src/grainlift/protocol.py`), which must match the native client version.
 
 ## Commands

@@ -39,6 +39,7 @@ from grainlift.protocol import (
     [
         OkResponse(ok=True),
         SessionResponse(session_id="session"),
+        SessionResponse(session_id="session", statistics_supported=False, statistic_names_supported=True),
         StatementResponse(session_id="session", statement_id="statement"),
         ExecuteResponse(result_id="result", rows_affected=None, schema_ipc=b"schema"),
         SchemaResponse(schema_ipc=b"schema"),

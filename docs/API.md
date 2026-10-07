@@ -126,7 +126,13 @@ trusted worker code; apply OS/container memory and CPU limits.
 
 ## Typed control records
 
-Protocol `org.queryfarm.Grainlift.v1`, version `0.4.0`, uses stock VGI-RPC
+`Connection.statistics_supported()` and `statistic_names_supported()` return
+`bool | None` for each opened connection. Their default is `None` (unknown).
+An explicit `False` lets clients return ADBC `NOT_IMPLEMENTED` locally;
+`True` and `None` keep remote dispatch. Session reopen refreshes the flags.
+This does not cache schemas. Upgrade clients and servers together.
+
+Protocol `org.queryfarm.Grainlift.v1`, version `0.5.0`, uses stock VGI-RPC
 `ArrowSerializableDataclass` returns. `grainlift.protocol` defines frozen,
 keyword-only `OkResponse`, `SessionResponse`, `StatementResponse`,
 `ExecuteResponse`, `SchemaResponse`, `ValueResponse`, `UpdateResponse`, and

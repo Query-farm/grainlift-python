@@ -4,7 +4,7 @@ Build ADBC services in Python. Applications load the existing native Grainlift
 ADBC driver; your worker supplies query behavior and lazy Arrow batches over
 VGI-RPC. No downstream ADBC driver is required.
 
-The toolkit exposes the Grainlift protocol 0.4.0 ADBC operation surface over HTTP
+The toolkit exposes the Grainlift protocol 0.5.0 ADBC operation surface over HTTP
 and authenticated TCP/mTLS:
 transactions, statements, preparation, typed options, parameter batches and
 streams, updates and ingestion, metadata, partitioned results, and Substrait
@@ -34,7 +34,7 @@ the `storage` extra:
 
 This package is the service side only. Client applications connect through the
 native [Grainlift ADBC driver](https://github.com/Query-farm/grainlift), which must
-speak the same Grainlift protocol version (0.4.0).
+speak the same Grainlift protocol version (0.5.0).
 
 ## Hosting
 
@@ -394,7 +394,7 @@ filtered metadata discovery use named request dataclasses with native Arrow
 fields. Option values use a nested typed record, and partition descriptors use
 an Arrow binary list with signed typed claims. Parameter uploads use a
 fixed one-row envelope so empty and zero-column Arrow data remain unambiguous.
-Protocol 0.4.0 requires a matching Grainlift client; earlier wire clients must be
+Protocol 0.5.0 requires a matching Grainlift client; earlier wire clients must be
 upgraded together with the service. See [the API guide](https://github.com/Query-farm/grainlift-python/blob/main/docs/API.md) for details.
 
 The CI workflow checks Linux/macOS with Python 3.13/3.14, runs Ruff, formatting,

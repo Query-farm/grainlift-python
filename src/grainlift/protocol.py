@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Query Farm LLC
 # SPDX-License-Identifier: Apache-2.0
-"""Grainlift 0.4.0 typed control contract and dynamic Arrow data streams."""
+"""Grainlift 0.5.0 typed control contract and dynamic Arrow data streams."""
 
 from dataclasses import dataclass
 from typing import ClassVar, Protocol
@@ -62,9 +62,13 @@ class SessionResponse(ArrowSerializableDataclass):
 
     Attributes:
         session_id: Opaque connection identifier.
+        statistics_supported: Explicit support, or None when unknown.
+        statistic_names_supported: Explicit name support, or None when unknown.
     """
 
     session_id: str
+    statistics_supported: bool | None = None
+    statistic_names_supported: bool | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -207,7 +211,7 @@ class Grainlift(Protocol):
     """Describe the public Grainlift ADBC wire methods."""
 
     protocol_name: ClassVar[str] = "org.queryfarm.Grainlift.v1"
-    protocol_version: ClassVar[str] = "0.4.0"
+    protocol_version: ClassVar[str] = "0.5.0"
 
     def open_connection(self, request: OpenConnectionRequest) -> SessionResponse:
         """Authenticate and allocate a connection within the service quota."""

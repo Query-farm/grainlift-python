@@ -402,7 +402,13 @@ class Service:
         try:
             connection = self.worker.open_connection(principal, database_options, connection_options)
             sid = secrets.token_urlsafe(24)
-            response = self._response(p.SessionResponse(session_id=sid))
+            response = self._response(
+                p.SessionResponse(
+                    session_id=sid,
+                    statistics_supported=connection.statistics_supported(),
+                    statistic_names_supported=connection.statistic_names_supported(),
+                )
+            )
             with self._lock:
                 if self._closed:
                     raise AdbcError("Service is closed", "invalid_state")

@@ -109,6 +109,19 @@ def open_session(service: Service, principal: str = "alice") -> tuple[str, CallC
     return sid, ctx
 
 
+@pytest.mark.parametrize("supported", [False, True, None])
+def test_connection_statistics_declarations(monkeypatch: pytest.MonkeyPatch, supported: bool | None) -> None:
+    """Return the selected backend connection's explicit or unknown support."""
+    monkeypatch.setattr(TestConnection, "statistics_supported", lambda self: supported)
+    monkeypatch.setattr(TestConnection, "statistic_names_supported", lambda self: supported)
+    with Service(TestWorker()) as service:
+        response = service.open_connection(
+            OpenConnectionRequest(target="default", database_options=[], connection_options=[]), context(service)
+        )
+        assert response.statistics_supported is supported
+        assert response.statistic_names_supported is supported
+
+
 def execute(service: Service, sid: str, ctx: CallContext) -> tuple[str, str]:
     """Execute SQL and return its schema and lazy batch iterator."""
     stmt = service.new_statement(sid, ctx).statement_id

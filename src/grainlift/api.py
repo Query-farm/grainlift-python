@@ -327,6 +327,14 @@ class Statement:
 class Connection:
     """Backend connection; override capabilities supported by the actual data source."""
 
+    def statistics_supported(self) -> bool | None:
+        """Declare statistics support for this connection; None means unknown."""
+        return None
+
+    def statistic_names_supported(self) -> bool | None:
+        """Declare statistic-name support for this connection; None means unknown."""
+        return None
+
     def new_statement(self) -> Statement:
         """Create an independent statement; adapt legacy execute(sql) workers by default."""
         return _LegacyStatement(self)
