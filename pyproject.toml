@@ -1,6 +1,6 @@
 [project]
 name = "grainlift"
-version = "0.4.0"
+version = "0.5.0"
 description = "Build ADBC services in Python with Grainlift and VGI-RPC"
 requires-python = ">=3.13"
 license = "Apache-2.0"
@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
-dependencies = ["vgi-rpc[http]>=0.47.1", "pyarrow>=19"]
+dependencies = ["vgi-rpc[http]>=0.57.1", "pyarrow>=19"]
 
 [project.urls]
 Homepage = "https://github.com/Query-farm/grainlift-python"
@@ -31,7 +31,7 @@ Issues = "https://github.com/Query-farm/grainlift-python/issues"
 [project.optional-dependencies]
 granian = ["granian>=2.8.3,<2.9"]
 # Large requests and results through S3-compatible object storage (ExternalStorageConfig).
-storage = ["vgi-rpc[external]>=0.47.1"]
+storage = ["vgi-rpc[external]>=0.57.1"]
 
 [build-system]
 requires = ["hatchling"]

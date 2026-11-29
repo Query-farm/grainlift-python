@@ -755,7 +755,7 @@ wheels = [
 
 [[package]]
 name = "grainlift"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "pyarrow" },
@@ -785,8 +785,8 @@ dev = [
 requires-dist = [
     { name = "granian", marker = "extra == 'granian'", specifier = ">=2.8.3,<2.9" },
     { name = "pyarrow", specifier = ">=19" },
-    { name = "vgi-rpc", extras = ["external"], marker = "extra == 'storage'", specifier = ">=0.47.1" },
-    { name = "vgi-rpc", extras = ["http"], specifier = ">=0.47.1" },
+    { name = "vgi-rpc", extras = ["external"], marker = "extra == 'storage'", specifier = ">=0.57.1" },
+    { name = "vgi-rpc", extras = ["http"], specifier = ">=0.57.1" },
 ]
 provides-extras = ["granian", "storage"]
 
@@ -2332,7 +2332,7 @@ wheels = [
 
 [[package]]
 name = "vgi-rpc"
-version = "0.47.2"
+version = "0.57.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docstring-parser" },
@@ -2340,9 +2340,9 @@ dependencies = [
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/0a/c38719a918a3e5e8e8f9f180c09b1f2d8c70c53e98351471122786b2fe55/vgi_rpc-0.47.2.tar.gz", hash = "sha256:ec5d9a0425509b8f6180cf4fa1634e6bf6ad88a00faae117ea7ef2a3b4d44510", size = 1493865, upload-time = "2026-09-27T17:48:42.044Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/5e/a800682f2be00c03eed834d418a4aaa50cf599e8575f31b8c95fefc71c95/vgi_rpc-0.57.1.tar.gz", hash = "sha256:be1372564614b607ad041597f0d306ea8d68c55fbb923255d30789e4d6333e08", size = 1868071, upload-time = "2026-11-25T02:08:35.644Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/ef/cdb36d2bf1ed827931238ce16145bbfc15ea460b88c62b048fdc51d4ba90/vgi_rpc-0.47.2-py3-none-any.whl", hash = "sha256:92e05dc90d1724ee345b3fbcfcb4d44925dcd8132d18d9c8f5abe0ba372edbd7", size = 696129, upload-time = "2026-09-27T17:48:39.46Z" },
+    { url = "https://files.pythonhosted.org/packages/93/d1/63db9582f1cd364d4daade2656832f273ec6b97350535c1a5261b6021211/vgi_rpc-0.57.1-py3-none-any.whl", hash = "sha256:b021bd36df174f94fbf1b9b33d07a2bc90f520ff2a42e8e906bcc7a63eb7f1cc", size = 892551, upload-time = "2026-11-25T02:08:33.107Z" },
 ]
 
 [package.optional-dependencies]

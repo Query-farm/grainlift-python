@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import base64
+import dataclasses
 import hashlib
 import hmac
 import importlib.util
@@ -19,7 +21,7 @@ from vgi_rpc.external import ServerExternalConfig, UploadUrl
 from vgi_rpc.external_fetch import FetchConfig
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     import pyarrow as pa
 
@@ -188,7 +190,14 @@ class Presigner:
         """
         return f"Presigner({self._scheme}://{self._host}{self._base_path})"
 
-    def presign(self, method: str, key: str, now: datetime, expires_seconds: int) -> str:
+    def presign(
+        self,
+        method: str,
+        key: str,
+        now: datetime,
+        expires_seconds: int,
+        headers: Mapping[str, str] | None = None,
+    ) -> str:
         """Return a URL valid for ``method`` on ``key`` for ``expires_seconds`` from ``now``.
 
         Args:
@@ -196,6 +205,8 @@ class Presigner:
             key: Object key.
             now: Signing time.
             expires_seconds: Validity in seconds.
+            headers: Request headers the signature also covers (e.g. ``Content-Length``);
+                the request must send them with exactly these values.
 
         Returns:
             The presigned URL.
@@ -204,6 +215,11 @@ class Presigner:
         timestamp = now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
         date = timestamp[:8]
         scope = f"{date}/{self._region}/s3/aws4_request"
+        signed = {"host": self._host}
+        for name, value in (headers or {}).items():
+            signed[name.lower()] = " ".join(value.split())
+        signed_names = ";".join(sorted(signed))
+        canonical_headers = "".join(f"{name}:{signed[name]}\n" for name in sorted(signed))
         query = "&".join(
             sorted(
                 f"{_uri_encode(name, encode_slash=True)}={_uri_encode(value, encode_slash=True)}"
@@ -212,11 +228,11 @@ class Presigner:
                     ("X-Amz-Credential", f"{self._access_key_id}/{scope}"),
                     ("X-Amz-Date", timestamp),
                     ("X-Amz-Expires", str(expires_seconds)),
-                    ("X-Amz-SignedHeaders", "host"),
+                    ("X-Amz-SignedHeaders", signed_names),
                 )
             )
         )
-        canonical = f"{method}\n{path}\n{query}\nhost:{self._host}\n\nhost\nUNSIGNED-PAYLOAD"
+        canonical = f"{method}\n{path}\n{query}\n{canonical_headers}\n{signed_names}\nUNSIGNED-PAYLOAD"
         to_sign = f"AWS4-HMAC-SHA256\n{timestamp}\n{scope}\n{hashlib.sha256(canonical.encode()).hexdigest()}"
         key_bytes = _hmac(f"AWS4{self._secret_access_key}".encode(), date)
         for part in (self._region, "s3", "aws4_request"):
@@ -255,25 +271,39 @@ class PresignedStorage:
         self._prefix = prefix
         self._ttl_seconds = ttl_seconds
 
-    def _pair(self) -> UploadUrl:
+    def _pair(self, put_headers: Mapping[str, str] | None = None) -> UploadUrl:
         key = f"{self._prefix}{uuid.uuid4()}.arrow"
         now = datetime.now(UTC)
         return UploadUrl(
-            upload_url=self._presigner.presign("PUT", key, now, self._ttl_seconds),
+            upload_url=self._presigner.presign("PUT", key, now, self._ttl_seconds, put_headers),
             download_url=self._presigner.presign("GET", key, now, self._ttl_seconds),
             expires_at=now + timedelta(seconds=self._ttl_seconds),
+            object_id=key,
         )
 
-    def generate_upload_url(self, schema: pa.Schema) -> UploadUrl:
-        """Vend a PUT/GET pair for a new object.
+    def generate_upload_url(self, size: int, sha256_hex: str) -> UploadUrl:
+        """Vend a PUT/GET pair for a new object of exactly ``size`` bytes hashing to ``sha256_hex``.
+
+        The PUT URL signs ``Content-Length`` and ``x-amz-checksum-sha256``, so the
+        bucket refuses any other body (VGI-RPC upload URLs v2).
 
         Args:
-            schema: Schema of the data to be uploaded (unused).
+            size: Exact byte length the client will PUT.
+            sha256_hex: SHA-256 of those bytes, as 64 lowercase hex digits.
 
         Returns:
-            The presigned URLs.
+            The presigned URLs and the checksum header the PUT must carry.
+
+        Raises:
+            ValueError: If ``size`` or ``sha256_hex`` is malformed.
         """
-        return self._pair()
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError("upload size must be a positive integer")
+        if len(sha256_hex) != 64 or any(c not in "0123456789abcdef" for c in sha256_hex):
+            raise ValueError("upload sha256 must be 64 lowercase hex digits")
+        checksum = base64.b64encode(bytes.fromhex(sha256_hex)).decode("ascii")
+        urls = self._pair({"Content-Length": str(size), "x-amz-checksum-sha256": checksum})
+        return dataclasses.replace(urls, headers={"x-amz-checksum-sha256": checksum})
 
     def upload(self, data: bytes, schema: pa.Schema, *, content_encoding: str | None = None) -> str:
         """Store a result batch and return its presigned GET URL.

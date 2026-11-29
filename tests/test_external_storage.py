@@ -18,7 +18,7 @@ import pytest
 
 from grainlift import Connection, ExternalStorageConfig, Limits, QueryResult, Service, Statement, Worker
 from grainlift.cli import main
-from grainlift.storage import Presigner
+from grainlift.storage import PresignedStorage, Presigner
 
 AWS_EXAMPLE = Presigner(
     "https://s3.amazonaws.com",
@@ -38,6 +38,25 @@ def test_presign_matches_the_aws_documentation_example() -> None:
         "&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request"
         "&X-Amz-Date=20130524T000000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host"
         "&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+    )
+
+
+def test_presign_signs_upload_headers() -> None:
+    """Sign Content-Length and the checksum header exactly as botocore's SigV4 query auth does."""
+    signer = Presigner("https://s3.amazonaws.com", "examplebucket", "us-east-1", "AKID", "SECRET")
+    url = signer.presign(
+        "PUT",
+        "p/a b.arrow",
+        datetime(2026, 11, 29, 12, tzinfo=UTC),
+        900,
+        {"Content-Length": "5", "x-amz-checksum-sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+    )
+    assert url == (
+        "https://s3.amazonaws.com/examplebucket/p/a%20b.arrow?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+        "&X-Amz-Credential=AKID%2F20261129%2Fus-east-1%2Fs3%2Faws4_request"
+        "&X-Amz-Date=20261129T120000Z&X-Amz-Expires=900"
+        "&X-Amz-SignedHeaders=content-length%3Bhost%3Bx-amz-checksum-sha256"
+        "&X-Amz-Signature=0a5467ac9f0ba85c92fab59f7e2b66f8a04a489853384cbe08ed7966b97d5491"
     )
 
 
@@ -203,6 +222,66 @@ def s3() -> Iterator[tuple[str, Any]]:
         yield endpoint, client
     finally:
         server.stop()
+
+
+def test_upload_urls_are_signed_for_one_exact_body(s3: tuple[str, Any]) -> None:
+    """Vend upload-URL v2 grants over HTTP; the bucket accepts only the declared body."""
+    import hashlib
+
+    import httpx2
+    from vgi_rpc.http import request_upload_urls, upload_put_headers
+
+    endpoint, client = s3
+    storage = ExternalStorageConfig(
+        endpoint=endpoint,
+        bucket="grainlift-test",
+        region="us-east-1",
+        prefix="grainlift/",
+        access_key_id="test",
+        secret_access_key="test",
+    )
+    body = b"grainlift upload v2 " * 1000
+    digest = hashlib.sha256(body).hexdigest()
+    with Service(StoringWorker()) as service:
+        app = service.app(tokens={"token": "alice"}, external_storage=storage)
+        host = make_server("127.0.0.1", 0, app, server_class=ThreadingServer, handler_class=QuietHandler)
+        thread = threading.Thread(target=host.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{host.server_port}"
+            with httpx2.Client(base_url=base_url, headers={"Authorization": "Bearer token"}) as http:
+                (url,) = request_upload_urls(base_url, uploads=[(len(body), digest)], client=http)
+        finally:
+            host.shutdown()
+            host.server_close()
+            thread.join(timeout=5)
+    assert url.object_id.startswith("grainlift/") and url.object_id.endswith(".arrow")
+    assert url.ref
+    headers = upload_put_headers(url)
+    assert "x-amz-checksum-sha256" in {name.lower() for name in headers}
+    # The emulator does not verify signatures; test_presign_signs_upload_headers pins them.
+    with httpx2.Client() as bare:
+        accepted = bare.put(url.upload_url, content=body, headers=headers)
+        assert accepted.status_code == 200, accepted.text
+        fetched = bare.get(url.download_url)
+        assert fetched.status_code == 200
+        assert fetched.content == body
+    stored = client.get_object(Bucket="grainlift-test", Key=url.object_id)
+    assert stored["Body"].read() == body
+
+
+def test_upload_urls_reject_malformed_grants() -> None:
+    """Refuse a non-positive size or a digest that is not 64 lowercase hex digits."""
+    signer = Presigner("https://s3.amazonaws.com", "examplebucket", "us-east-1", "AK", "secret")
+    storage = PresignedStorage(signer, "p/", 60)
+    for size, digest in ((0, "a" * 64), (1, "A" * 64), (1, "a" * 63), (1, "g" * 64)):
+        with pytest.raises(ValueError):
+            storage.generate_upload_url(size, digest)
+    url = storage.generate_upload_url(5, "0" * 64)
+    assert "X-Amz-SignedHeaders=content-length%3Bhost%3Bx-amz-checksum-sha256" in url.upload_url
+    assert "X-Amz-SignedHeaders=host&" in url.download_url
+    assert url.headers == {"x-amz-checksum-sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+    assert url.object_id.startswith("p/")
 
 
 def test_native_driver_uploads_requests_and_fetches_results_through_storage(s3: tuple[str, Any]) -> None:

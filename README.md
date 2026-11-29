@@ -34,7 +34,9 @@ the `storage` extra:
 
 This package is the service side only. Client applications connect through the
 native [Grainlift ADBC driver](https://github.com/Query-farm/grainlift), which must
-speak the same Grainlift protocol version (0.5.0).
+speak the same Grainlift protocol version (0.5.0) over VGI-RPC protocol 3.4.
+Grainlift 0.5 requires a driver built on vgi-rpc-rust 0.33 or later; older
+drivers cannot upload oversized requests through object storage.
 
 ## Hosting
 
@@ -184,7 +186,9 @@ host uses an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO) for
 
 - A client whose request is over the limit asks the host for an upload URL
   (`POST /__upload_url__/init`), PUTs the request to the bucket and sends only a
-  pointer, up to `max_upload_bytes`.
+  pointer, up to `max_upload_bytes`. Each PUT URL is signed for the declared
+  size and SHA-256 (VGI-RPC upload URLs v2: `Content-Length` and
+  `x-amz-checksum-sha256`), so the bucket refuses any other body.
 - A result batch of at least `threshold_bytes` is stored in the bucket and the
   client is sent a URL to fetch it.
 
@@ -386,7 +390,7 @@ and run:
     ./check_quality.sh
     uv run --no-sync pytest
 
-The toolkit uses published `vgi-rpc[http]>=0.47.1`; the lockfile pins its index
+The toolkit uses published `vgi-rpc[http]>=0.57.1` (VGI-RPC protocol 3.4); the lockfile pins its index
 release and dependencies. No modified VGI runtime is required. Unary service
 methods return frozen typed response dataclasses, which VGI serializes through
 its standard binary result envelope. Opening connections, setting options, and
